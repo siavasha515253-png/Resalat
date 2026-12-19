@@ -1,0 +1,45 @@
+name: Build Resalat APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Extract uploaded app archive
+        run: unzip -o resalat-app.zip
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Fetch XLSX library
+        run: curl -fsSL -o resalat-app/www/xlsx.full.min.js https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js
+      - name: Install dependencies
+        working-directory: resalat-app
+        run: npm install
+      - name: Add Android platform
+        working-directory: resalat-app
+        run: npx cap add android
+      - name: Generate Android assets
+        working-directory: resalat-app
+        run: npx capacitor-assets generate --android
+      - name: Sync Capacitor
+        working-directory: resalat-app
+        run: npx cap sync android
+      - name: Build debug APK
+        working-directory: resalat-app/android
+        run: chmod +x gradlew && ./gradlew assembleDebug
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Resalat-apk
+          path: resalat-app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
